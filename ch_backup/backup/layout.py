@@ -1804,7 +1804,10 @@ class BackupLayout:
         )
         cloud_path = self.get_cloud_storage_path(backup_name)
         if cloud_path != backup_path:
-            deleting_files += self._list_cloud_storage_files(backup_name)
+            deleting_files = [
+                *deleting_files,
+                *self._list_cloud_storage_files(backup_name),
+            ]
         deferred_archives = (
             set()
             if owns_cloud
@@ -2318,19 +2321,13 @@ def _legacy_archive_disks(backup: BackupMetadata, root: str) -> dict[str, str]:
         for d in cloud.disks
     ):
         return {}
-    paths = {}
-    disk_names = set(cloud.disks)
-    for table in backup.get_tables():
-        table_disks = {
-            part.get("disk_name") for part in table.raw_metadata["parts"].values()
-        }
-        for disk in disk_names.intersection(table_disks):
-            paths[
-                _disk_metadata_path(
-                    root, table.database, table.name, disk, cloud.compressed
-                )
-            ] = disk
-    return paths
+    return {
+        _disk_metadata_path(
+            root, table.database, table.name, disk, cloud.compressed
+        ): disk
+        for table in backup.get_tables()
+        for disk in cloud.disks
+    }
 
 
 def _disk_metadata_path(

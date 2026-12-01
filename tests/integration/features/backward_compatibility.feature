@@ -56,7 +56,7 @@ Feature: Backward compatibility support for old backups
     And we got same clickhouse data at clickhouse01 clickhouse02
 
   @object_storage_copy
-  @require_version_22.8
+  @require_version_24.1
   Scenario Outline: Delete a legacy cloud backup without an owner marker (copy_data=<copy_data>)
     Given ch-backup configuration on clickhouse01
     """
