@@ -23,13 +23,13 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - if: matrix.revision == 'before'
-        run: git restore --source=23ba84ec7a3a7cb7caa0f2aba5da734422e42023 -- ch_backup/backup/layout.py
+        run: git restore --source=23ba84ec7a3a7cb7caa0f2aba5da734422e42023 -- ch_backup/backup/layout.py ch_backup/ch_backup.py
       - uses: astral-sh/setup-uv@v7
       - name: Run the legacy cloud deletion scenario
         shell: bash
         run: |
           make create-test-env
-          uv run behave --no-color --show-timings --stop -D skip_setup \
-            --name '^Delete a legacy cloud backup without an owner marker$' \
+          uv run behave --no-color --show-timings -D skip_setup \
+            --name '^Delete a legacy cloud backup without an owner marker' \
             tests/integration/features/backward_compatibility.feature | tee "$RUNNER_TEMP/legacy-cloud-delete.log"
-          grep -Eq '^1 scenarios? passed' "$RUNNER_TEMP/legacy-cloud-delete.log"
+          grep -Eq '^2 scenarios passed, 0 failed' "$RUNNER_TEMP/legacy-cloud-delete.log"

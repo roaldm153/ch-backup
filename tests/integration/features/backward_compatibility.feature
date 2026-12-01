@@ -57,7 +57,7 @@ Feature: Backward compatibility support for old backups
 
   @object_storage_copy
   @require_version_22.8
-  Scenario: Delete a legacy cloud backup without an owner marker
+  Scenario Outline: Delete a legacy cloud backup without an owner marker (copy_data=<copy_data>)
     Given ch-backup configuration on clickhouse01
     """
     backup:
@@ -74,15 +74,26 @@ Feature: Backward compatibility support for old backups
     And we have created clickhouse01 clickhouse backup
     """
     name: legacy
+    copy_cloud_storage_data: <copy_data>
     """
     And we have created clickhouse01 clickhouse backup
     """
     name: retained
     """
     When we delete objects with prefix "ch_backup/legacy/.cloud_storage_owner.json" in s3 bucket ch-backup
+    And we try to execute command on clickhouse01
+    """
+    ch-backup delete --purge-partial --force legacy
+    """
+    Then command exits with code 1
+    And we get response contains
+    """
+    Cloud prefix of legacy is not owned
+    """
+    And s3 bucket ch-backup contains objects with prefix "ch_backup/legacy/disks/s3/"
+    And s3 bucket ch-backup <objects> with prefix "ch_backup/legacy/cloud_storage/"
+    When the manifests of clickhouse01 backup "legacy" record writer version "2.803.137051576"
     And we delete objects with prefix "ch_backup/legacy/cloud_storage_info.json" in s3 bucket ch-backup
-    Then s3 bucket ch-backup contains objects with prefix "ch_backup/legacy/disks/s3/"
-    And s3 bucket ch-backup contains no objects with prefix "ch_backup/legacy/cloud_storage/"
     When we execute command on clickhouse01
     """
     ch-backup delete --purge-partial --force legacy
@@ -92,6 +103,11 @@ Feature: Backward compatibility support for old backups
     And we got the following backups on clickhouse01
       | num | name     | state   |
       | 0   | retained | created |
+
+    Examples:
+      | copy_data | objects             |
+      | false     | contains no objects |
+      | true      | contains objects    |
 
   Scenario: Restore with old metadata layout
     When we execute queries on clickhouse01
