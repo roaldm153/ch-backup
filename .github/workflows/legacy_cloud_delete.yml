@@ -1,0 +1,35 @@
+name: Legacy cloud backup deletion
+on:
+  push:
+    branches: [ci/test-legacy-cloud-delete]
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Cloud backup deletion (${{ matrix.revision }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        revision: [before, after]
+    env:
+      CLICKHOUSE_VERSION: 24.8.14.39
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - if: matrix.revision == 'before'
+        run: git restore --source=23ba84ec7a3a7cb7caa0f2aba5da734422e42023 -- ch_backup/backup/layout.py
+      - uses: astral-sh/setup-uv@v7
+      - name: Run the legacy cloud deletion scenario
+        shell: bash
+        run: |
+          make create-test-env
+          uv run behave --no-color --show-timings --stop -D skip_setup \
+            --name '^Delete a legacy cloud backup without an owner marker$' \
+            tests/integration/features/backward_compatibility.feature | tee "$RUNNER_TEMP/legacy-cloud-delete.log"
+          grep -Eq '^1 scenarios? passed' "$RUNNER_TEMP/legacy-cloud-delete.log"

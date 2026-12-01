@@ -1738,13 +1738,24 @@ class BackupLayout:
                     msg = f'Failed to download tarball file "{remote_path}"'
                     raise StorageError(msg) from e
 
+    def _owns_legacy_cloud_storage(self, backup_name: str) -> bool:
+        """Check the full manifest when only one backup name can map to this prefix."""
+        if "_" in sanitize_backup_name(backup_name):
+            return False
+        backup = self.get_backup(backup_name)
+        return backup is not None and backup.cloud_storage.enabled
+
     def delete_backup(self, backup_name: str, unfreeze: Callable[[], None]) -> None:
         """
         Delete backup data and metadata from storage.
         """
         owns_cloud = self.cloud_storage_owned(backup_name)
         cloud_files = self._list_cloud_storage_files(backup_name)
-        if cloud_files and not owns_cloud:
+        if (
+            cloud_files
+            and not owns_cloud
+            and not self._owns_legacy_cloud_storage(backup_name)
+        ):
             raise StorageError(
                 f"Cloud prefix of {backup_name} is not owned; adopt it before deletion"
             )
@@ -1856,7 +1867,11 @@ class BackupLayout:
         logging.debug("Deleting cloud storage data of backup {}", backup_name)
 
         files = self._list_cloud_storage_files(backup_name)
-        if files and not self.cloud_storage_owned(backup_name):
+        if (
+            files
+            and not self.cloud_storage_owned(backup_name)
+            and not self._owns_legacy_cloud_storage(backup_name)
+        ):
             raise StorageError(
                 f"Cloud prefix of {backup_name} is not owned; adopt it before deletion"
             )

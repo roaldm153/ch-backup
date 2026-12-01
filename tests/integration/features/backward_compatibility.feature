@@ -55,6 +55,44 @@ Feature: Backward compatibility support for old backups
     Then clickhouse02 has same schema as clickhouse01
     And we got same clickhouse data at clickhouse01 clickhouse02
 
+  @object_storage_copy
+  @require_version_22.8
+  Scenario: Delete a legacy cloud backup without an owner marker
+    Given ch-backup configuration on clickhouse01
+    """
+    backup:
+        delete_unreadable: true
+        deduplicate_parts: false
+    """
+    And we have executed queries on clickhouse01
+    """
+    CREATE DATABASE legacy_db;
+    CREATE TABLE legacy_db.events (id UInt32)
+    ENGINE = MergeTree ORDER BY id SETTINGS storage_policy = 's3';
+    INSERT INTO legacy_db.events VALUES (42);
+    """
+    And we have created clickhouse01 clickhouse backup
+    """
+    name: legacy
+    """
+    And we have created clickhouse01 clickhouse backup
+    """
+    name: retained
+    """
+    When we delete objects with prefix "ch_backup/legacy/.cloud_storage_owner.json" in s3 bucket ch-backup
+    And we delete objects with prefix "ch_backup/legacy/cloud_storage_info.json" in s3 bucket ch-backup
+    Then s3 bucket ch-backup contains objects with prefix "ch_backup/legacy/disks/s3/"
+    And s3 bucket ch-backup contains no objects with prefix "ch_backup/legacy/cloud_storage/"
+    When we execute command on clickhouse01
+    """
+    ch-backup delete --purge-partial --force legacy
+    """
+    Then s3 bucket ch-backup contains no objects with prefix "ch_backup/legacy/"
+    And s3 bucket ch-backup contains objects with prefix "ch_backup/retained/disks/s3/"
+    And we got the following backups on clickhouse01
+      | num | name     | state   |
+      | 0   | retained | created |
+
   Scenario: Restore with old metadata layout
     When we execute queries on clickhouse01
     """
